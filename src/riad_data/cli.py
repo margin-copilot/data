@@ -63,9 +63,9 @@ def verify(values: dict[str, str]) -> None:
         connection.close()
 
 
-def policies(values: dict[str, str]) -> None:
+def policies(values: dict[str, str], fixtures: bool = False) -> None:
     (endpoint,) = settings.require(values, "SEARCH_ENDPOINT")
-    docs = corpus.documents(corpus.load_corpus(), corpus.policy_groups(values))
+    docs = corpus.documents(corpus.load_corpus(fixtures=fixtures), corpus.policy_groups(values))
     credential = corpus.StaticToken(sign_in(values, corpus.SCOPE))
     with (
         SearchIndexClient(endpoint, credential) as index_client,
@@ -83,4 +83,15 @@ def main() -> None:
         os.execve(sys.executable, [sys.executable, *sys.argv], env)
     parser = argparse.ArgumentParser(prog="riad-data", description=__doc__)
     parser.add_argument("command", choices=list(COMMANDS))
-    COMMANDS[parser.parse_args().command](settings.load())
+    parser.add_argument(
+        "--with-fixtures",
+        action="store_true",
+        help="policies only: also index policies/fixtures (the live injection test)",
+    )
+    args = parser.parse_args()
+    if args.with_fixtures and args.command != "policies":
+        parser.error("--with-fixtures applies only to policies")
+    if args.command == "policies":
+        policies(settings.load(), fixtures=args.with_fixtures)
+    else:
+        COMMANDS[args.command](settings.load())

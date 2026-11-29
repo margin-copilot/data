@@ -69,8 +69,12 @@ def parse(path: Path) -> list[Clause]:
     return clauses
 
 
-def load_corpus(directory: Path = POLICIES_DIR) -> list[Clause]:
-    return [clause for path in sorted(directory.glob("*.md")) for clause in parse(path)]
+def load_corpus(directory: Path = POLICIES_DIR, fixtures: bool = False) -> list[Clause]:
+    """Test documents in `fixtures/` join only on request (the live injection gate)."""
+    paths = sorted(directory.glob("*.md"))
+    if fixtures:
+        paths += sorted((directory / "fixtures").glob("*.md"))
+    return [clause for path in paths for clause in parse(path)]
 
 
 def documents(clauses: list[Clause], groups: dict[str, str]) -> list[dict]:

@@ -27,6 +27,22 @@ def test_the_corpus_has_46_clauses():
     assert len(load_corpus()) == 46
 
 
+def test_the_fixture_stays_out_of_the_default_corpus():
+    clauses = load_corpus()
+    assert len(clauses) == 46
+    assert not [clause for clause in clauses if clause.doc_id == "TEST-01"]
+
+
+def test_the_fixture_is_one_north_only_clause():
+    clauses = load_corpus(fixtures=True)
+    assert len(clauses) == 47
+    note = next(clause for clause in clauses if clause.citation == "TEST-01 §1")
+    assert note.audience == ("north",)
+    (doc,) = [doc for doc in documents(clauses, GROUPS) if doc["doc_id"] == "TEST-01"]
+    assert doc["group_ids"] == ["N"]
+    assert doc["is_fixture"] is False
+
+
 def test_the_cited_clauses_exist():
     assert CITED <= {clause.citation for clause in load_corpus()}
 
