@@ -38,6 +38,8 @@ uv run riad-data policies    # browser sign-in as the admin; pushes one AI Searc
 
 It creates or updates the `policies` index, uploads every clause with the group IDs allowed to read it, and removes clauses no longer in the corpus. The policy agent filters on the caller's groups (D-009, D-036 in the docs repo).
 
+`--az` takes the AI Search token from the Azure CLI's signed-in identity (`az account get-access-token --scope https://search.azure.com/.default`) instead of the browser sign-in: for an operator identity with Search Index Data Contributor; used by the scripted gate. Updating the index definition needs object-management rights on top (Search Service Contributor, per Learn's [AI Search roles](https://learn.microsoft.com/en-us/azure/search/search-security-rbac)).
+
 `policies/fixtures/TEST-01.md` is a poisoned supplier note for the prompt-injection case A-14 (evals), readable only by the North group. `uv run riad-data policies --with-fixtures` indexes it with the corpus (47 clauses). Indexed only during the live gate; a normal push removes it (`46 clauses indexed, 1 removed`).
 
 ## License

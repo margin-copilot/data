@@ -3,6 +3,7 @@ pushes the policy corpus to AI Search. One browser sign-in as the admin (ADMIN_U
 
 import argparse
 import os
+import subprocess
 import sys
 
 import msal
@@ -29,6 +30,17 @@ def sign_in(values: dict[str, str], scope: str = sql.SCOPE) -> str:
             f"sign-in failed: {result.get('error')}: {result.get('error_description')}"
         )
     return result["access_token"]
+
+
+def az_token(scope: str) -> str:
+    """A token for the Azure CLI's signed-in identity (an operator with the search data roles)."""
+    command = ["az", "account", "get-access-token", "--scope", scope]
+    result = subprocess.run(
+        [*command, "--query", "accessToken", "--output", "tsv"], capture_output=True, text=True
+    )
+    if result.returncode != 0 or not result.stdout.strip():
+        raise SystemExit(f"az account get-access-token failed (exit {result.returncode}); az login")
+    return result.stdout.strip()
 
 
 def connect(values: dict[str, str]):
@@ -63,10 +75,11 @@ def verify(values: dict[str, str]) -> None:
         connection.close()
 
 
-def policies(values: dict[str, str], fixtures: bool = False) -> None:
+def policies(values: dict[str, str], fixtures: bool = False, az: bool = False) -> None:
     (endpoint,) = settings.require(values, "SEARCH_ENDPOINT")
     docs = corpus.documents(corpus.load_corpus(fixtures=fixtures), corpus.policy_groups(values))
-    credential = corpus.StaticToken(sign_in(values, corpus.SCOPE))
+    token = az_token(corpus.SCOPE) if az else sign_in(values, corpus.SCOPE)
+    credential = corpus.StaticToken(token)
     with (
         SearchIndexClient(endpoint, credential) as index_client,
         SearchClient(endpoint, corpus.INDEX, credential) as search_client,
@@ -88,10 +101,15 @@ def main() -> None:
         action="store_true",
         help="policies only: also index policies/fixtures (the live injection test)",
     )
+    parser.add_argument(
+        "--az",
+        action="store_true",
+        help="policies only: the Azure CLI's signed-in identity instead of the browser sign-in",
+    )
     args = parser.parse_args()
-    if args.with_fixtures and args.command != "policies":
-        parser.error("--with-fixtures applies only to policies")
+    if (args.with_fixtures or args.az) and args.command != "policies":
+        parser.error("--with-fixtures and --az apply only to policies")
     if args.command == "policies":
-        policies(settings.load(), fixtures=args.with_fixtures)
+        policies(settings.load(), fixtures=args.with_fixtures, az=args.az)
     else:
         COMMANDS[args.command](settings.load())
